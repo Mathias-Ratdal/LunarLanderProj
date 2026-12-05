@@ -253,6 +253,9 @@ def _summarize(rewards, lengths, successes) -> dict:
 def train(args) -> Genome:
     rng = np.random.default_rng(args.seed)
     population = [random_genome(rng) for _ in range(args.population)]
+    initial_genome = Genome(population[0].rule, population[0].weights.copy())
+    baseline_metadata = {"seed": args.seed, "iterations": args.iterations, "generation": 0}
+    save_genome(initial_genome, args.initial_genome, baseline_metadata)
     # Fixed seeds make candidate comparisons less noisy; validation seeds are
     # kept separate and are only used after training.
     train_seeds = [args.seed + 1000 + i for i in range(args.episodes)]
@@ -278,6 +281,9 @@ def train(args) -> Genome:
             order = np.argsort(fitness)[::-1]
             gen_best = float(fitness[order[0]])
             gen_mean = float(np.mean(fitness))
+            if generation == 0:
+                initial_best = Genome(population[order[0]].rule, population[order[0]].weights.copy())
+                save_genome(initial_best, args.initial_best_genome, {**baseline_metadata, "training_fitness": gen_best})
             if gen_best > best_fitness:
                 best_fitness = gen_best
                 best_genome = Genome(population[order[0]].rule, population[order[0]].weights.copy())
@@ -316,7 +322,7 @@ def train(args) -> Genome:
 
     validation_seeds = [args.seed + 100_000 + i for i in range(args.validation_episodes)]
     print("\nHeld-out validation (not used during evolution):")
-    print_results("CA + GA", evaluate_genome(best_genome, validation_seeds, args.env_id, args.iterations))
+    compare_ca_controllers(initial_genome, initial_best, best_genome, validation_seeds, args.env_id, args.iterations)
     print_results("Original heuristic", evaluate_controller(
         lambda obs: heuristic_proxy(args.env_id, obs), validation_seeds, args.env_id
     ))
@@ -361,12 +367,25 @@ def print_results(name: str, result: dict) -> None:
           f"mean_steps={result['mean_steps']:6.1f} (n={result['episodes']})")
 
 
+def compare_ca_controllers(initial, initial_best, evolved, seeds, env_id, iterations):
+    results = {}
+    for name, genome in [("Initial fixed CA", initial), ("Best generation-0 CA", initial_best), ("Evolved CA", evolved)]:
+        results[name] = evaluate_genome(genome, seeds, env_id, iterations)
+        print_results(name, results[name])
+    for name in ("Initial fixed CA", "Best generation-0 CA"):
+        delta = results["Evolved CA"]["mean_reward"] - results[name]["mean_reward"]
+        print(f"Evolved improvement over {name}: {delta:+.2f} mean reward")
+    return results
+
+
 def run_evaluation(args) -> None:
     genome, metadata = load_genome(args.genome)
     iterations = args.iterations if args.iterations is not None else int(metadata.get("iterations", 5))
     seeds = [args.seed + i for i in range(args.episodes)]
     print(f"Evaluation seeds: {seeds[0]}..{seeds[-1]}")
-    print_results("CA + GA", evaluate_genome(genome, seeds, args.env_id, iterations))
+    initial, _ = load_genome(args.initial_genome)
+    initial_best, _ = load_genome(args.initial_best_genome)
+    compare_ca_controllers(initial, initial_best, genome, seeds, args.env_id, iterations)
     print_results("Original heuristic", evaluate_controller(
         lambda obs: heuristic_proxy(args.env_id, obs), seeds, args.env_id
     ))
@@ -435,11 +454,15 @@ def build_parser():
     p_train.add_argument("--weight-mutation", type=float, default=0.08)
     p_train.add_argument("--mutation-sigma", type=float, default=0.18)
     p_train.add_argument("--genome", default="best_ca_genome.json")
+    p_train.add_argument("--initial-genome", default="initial_ca_genome.json")
+    p_train.add_argument("--initial-best-genome", default="initial_best_ca_genome.json")
     p_train.add_argument("--history", default="ca_ga_history.json")
 
     p_eval = sub.add_parser("evaluate", help="compare a saved genome with baselines")
     p_eval.add_argument("--env-id", default="LunarLander-v3")
     p_eval.add_argument("--genome", default="best_ca_genome.json")
+    p_eval.add_argument("--initial-genome", default="initial_ca_genome.json")
+    p_eval.add_argument("--initial-best-genome", default="initial_best_ca_genome.json")
     p_eval.add_argument("--episodes", type=int, default=20)
     p_eval.add_argument("--iterations", type=int, default=None)
     p_eval.add_argument("--seed", type=int, default=50_000)
