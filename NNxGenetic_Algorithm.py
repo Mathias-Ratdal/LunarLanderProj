@@ -20,7 +20,7 @@ HIDDEN_SIZE = 32
 
 INPUT_SIZE = 8 #Number of states
 OUTPUT_SIZE = 4 #Number of actions
-#Small recurrent network
+#Small neural network
 class NN(nn.Module):
     def __init__(self):
         super().__init__()
