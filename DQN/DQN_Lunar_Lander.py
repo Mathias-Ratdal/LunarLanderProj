@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 Transition = namedtuple('Transition', ('state', 'action', 'reward', 'next_state', 'done'))
 
 class DQN:
-    def __init__(self, env, discount_factor=0.99, epsilon_greedy=1.0, epsilon_min=0.05, epsilon_decay=0.99, learning_rate=1e-3, max_memory_size=100000):
+    def __init__(self, env, discount_factor=0.99, epsilon_greedy=1.0, epsilon_min=0.05, epsilon_decay=0.99, learning_rate=0.001, max_memory_size=100000):
         self.env = env #Gymnasium environment, lunar lander in this case
         self.state_size = env.observation_space.shape[0]
         self.action_size = env.action_space.n
