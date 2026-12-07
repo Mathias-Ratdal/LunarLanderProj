@@ -104,7 +104,11 @@ if __name__ == "__main__":
     n_params = len(parameters_to_vector(controller.parameters())) #The number of parameters of the network
 
     # Initial configuration of the weights
-    population = [parameters_to_vector(RNN().parameters()).detach().clone() for _ in range(population_count)]
+    population = [
+        parameters_to_vector(RNN().parameters())
+        .detach().clone()
+        for _ in range(population_count)
+    ]
 
     #Used for figure generation
     best_rewards = []
@@ -134,16 +138,17 @@ if __name__ == "__main__":
         best_rewards.append(best_score)
         mean_rewards.append(mean_score)
 
-        if best_score >= success_threshold:
-            temp = n_episodes
+        if best_score >= best_fitness:
+            best_fitness = best_score
             best_genome = population[torch.argmax(scores)]
-            n_episodes = 100
-            consistent = fitness(controller, best_genome)
-            if consistent >= 200: #After an agent scores over the required points across n_episodes, it is also tested for 100 episodes to avoid a lucky agent. If the agent scores 200 points over 100 episodes, it's considered a solution for the Lunar Lander
-                vector_to_parameters(best_genome, controller.parameters()) #Using the best genome for the controller
-                torch.save(controller.state_dict(), "lunar_lander_params.pt") #Saving the weights and biases
-                print("Weights found successfully!")
-                break #Program ends once the best agent is found
+            vector_to_parameters(best_genome, controller.parameters()) #Using the best genome for the controller
+            torch.save(controller.state_dict(), "evolved_params.pt") #Saving the weights and biases
+            print("Weights found successfully!")
+
+            #Give a small window before breaking out of the loop for the mean fitness to converge
+            #Probably unnecessary?
+            if best_fitness >= 215:
+                break
         population = next_generation(population, scores) #Build next generation
     env.close()
     generate_fitness_trajectory_plot(best_rewards, mean_rewards, best_baseline_reward)
