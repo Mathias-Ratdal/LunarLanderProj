@@ -12,10 +12,10 @@ population_count = 50
 n_generations = 300
 n_episodes = 20
 elite_count = 2 #round(0.03 * population_count) #Percentage of the population considered the best or elites
-mutation_rate = 1.0 # The chance every parameter have to mutate
-mutation_sigma = 0.05 # The maximum strength of the mutation.
-crossover_rate = 0.0 # Probability of genome mixing of two parents in child
-success_threshold = 200 # As stated in the Gymnasium environment, rewards >= 200 are considered as solutions
+mutation_rate = 1.0 #The chance every parameter have to mutate
+mutation_sigma = 0.05 #The maximum strength of the mutation.
+crossover_rate = 0.0 #Probability of genome mixing of two parents in child
+success_threshold = 200 #As stated in the Gymnasium environment, rewards >= 200 are considered as solutions
 HIDDEN_SIZE = 16
 
 
@@ -73,9 +73,9 @@ def next_generation(population, scores):
             child = parent1.clone()
 
         # Mutation happens regardless of crossover
-        mutating_parameters = torch.rand_like(child) < mutation_rate  # Every parameter has a 10% chance to be selected
-        mutation_strength = torch.randn_like(child) * mutation_sigma # Selected parameters receive noise added to their weight within .05 standard dev.
-        child = child + mutating_parameters * mutation_strength # Applies selected parameters and noise to the child
+        mutating_parameters = torch.rand_like(child) < mutation_rate #Every parameter has a 100% chance to be selected
+        mutation_strength = torch.randn_like(child) * mutation_sigma #Selected parameters receive noise added to their weight within .05 standard dev.
+        child = child + mutating_parameters * mutation_strength #Applies selected parameters and noise to the child
         new_population.append(child) #Add child to the population
     return new_population
 
@@ -99,18 +99,14 @@ def generate_fitness_trajectory_plot(best_rewards, mean_rewards, best_baseline_r
 
 
 if __name__ == "__main__":
-    env = gym.make("LunarLander-v3")  # Loading the environment
+    env = gym.make("LunarLander-v3") #Loading the environment
     controller = RNN()
-    n_params = len(parameters_to_vector(controller.parameters()))  # The number of parameters of the network
+    n_params = len(parameters_to_vector(controller.parameters())) #The number of parameters of the network
 
     # Initial configuration of the weights
-    population = [
-        parameters_to_vector(RNN().parameters())
-        .detach().clone()
-        for _ in range(population_count)
-    ]
+    population = [parameters_to_vector(RNN().parameters()).detach().clone() for _ in range(population_count)]
 
-    # Used for figure generation
+    #Used for figure generation
     best_rewards = []
     best_baseline_reward = 0.0
     mean_rewards = []
@@ -138,17 +134,16 @@ if __name__ == "__main__":
         best_rewards.append(best_score)
         mean_rewards.append(mean_score)
 
-        if best_score >= best_fitness:
-            best_fitness = best_score
+        if best_score >= success_threshold:
+            temp = n_episodes
             best_genome = population[torch.argmax(scores)]
-            vector_to_parameters(best_genome, controller.parameters()) #Using the best genome for the controller
-            torch.save(controller.state_dict(), "evolved_params.pt") #Saving the weights and biases
-            print("Weights found successfully!")
-
-            # Give a small window before breaking out of the loop for the mean fitness to converge
-            # Probably unnecessary?
-            if best_fitness >= 215:
-                break
+            n_episodes = 100
+            consistent = fitness(controller, best_genome)
+            if consistent >= 200: #After an agent scores over the required points across n_episodes, it is also tested for 100 episodes to avoid a lucky agent. If the agent scores 200 points over 100 episodes, it's considered a solution for the Lunar Lander
+                vector_to_parameters(best_genome, controller.parameters()) #Using the best genome for the controller
+                torch.save(controller.state_dict(), "lunar_lander_params.pt") #Saving the weights and biases
+                print("Weights found successfully!")
+                break #Program ends once the best agent is found
         population = next_generation(population, scores) #Build next generation
     env.close()
     generate_fitness_trajectory_plot(best_rewards, mean_rewards, best_baseline_reward)
