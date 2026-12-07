@@ -14,7 +14,6 @@ elite_count = 2 #round(0.03 * population_count) #Percentage of the population co
 mutation_rate = 1.0
 mutation_sigma = 0.05
 crossover_rate = 0.0
-lr = 0.01
 successful = 200 #Stopping condition. As soon as the mean is 200, the best genome is returned and the program exits. It's 15 points over the minimum requirement to be considered successful so that the best genome saved is more reliable
 HIDDEN_SIZE = 16
 
