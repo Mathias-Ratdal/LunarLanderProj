@@ -15,7 +15,6 @@ elite_count = 2 #round(0.03 * population_count) #Percentage of the population co
 mutation_rate = 1.0 # The chance every parameter have to mutate
 mutation_sigma = 0.05 # The maximum strength of the mutation.
 crossover_rate = 0.0 # Probability of genome mixing of two parents in child
-lr = 0.01
 success_threshold = 200 # As stated in the Gymnasium environment, rewards >= 200 are considered as solutions
 HIDDEN_SIZE = 16
 
